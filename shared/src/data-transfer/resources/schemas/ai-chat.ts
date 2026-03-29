@@ -5,7 +5,7 @@ import { PublicUserProfileSchema } from './user.js'
 import { TapestrySchema } from './tapestry.js'
 
 export const AIChatParticipantRoleSchema = z.enum(['user', 'assistant'])
-export const AIChatProviderSchema = z.enum(['google'])
+export const AIChatProviderSchema = z.enum(['google', 'openai'])
 export const AIChatMessageStateSchema = z.enum(['pending', 'processed', 'error'])
 
 export const AIChatSchema = BaseResourceSchema.extend({

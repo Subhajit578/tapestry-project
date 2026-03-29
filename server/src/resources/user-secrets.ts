@@ -90,8 +90,6 @@ export const userSecrets: RESTResourceImpl<Resources['userSecrets'], Prisma.User
             body.value ?? (await secretService.retrieve(secret.type)),
           )
 
-          // Remove warning suppression when we have more secret types.
-          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
           if (updatedSecret.type !== secret.type) {
             await secretService.delete(secret.type)
           }

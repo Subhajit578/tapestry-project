@@ -9,15 +9,28 @@ import { UserDto } from 'tapestry-shared/src/data-transfer/resources/dtos/user'
 import geminiGuideVideo from '../../../assets/videos/gemini-api-guide.mov'
 import { resource } from '../../../services/rest-resources'
 import styles from './styles.module.css'
+import { UserSecretType } from 'tapestry-shared/src/data-transfer/resources/dtos/user-secret'
+
 interface ApiKeyDialogProps {
   user: UserDto
   onClose: () => void
   onSubmitted: () => void
   showGuide?: boolean
+  /** Which provider key to add first; also skips the Gemini video guide for OpenAI-compatible keys. */
+  defaultSecretType?: UserSecretType
 }
 
-export function ApiKeyDialog({ user, onClose, onSubmitted, showGuide }: ApiKeyDialogProps) {
-  const [step, setStep] = useState<'guide' | 'input'>(showGuide ? 'guide' : 'input')
+export function ApiKeyDialog({
+  user,
+  onClose,
+  onSubmitted,
+  showGuide,
+  defaultSecretType = 'googleApiKey',
+}: ApiKeyDialogProps) {
+  const [secretType, setSecretType] = useState<UserSecretType>(defaultSecretType)
+  const [step, setStep] = useState<'guide' | 'input'>(() =>
+    showGuide && defaultSecretType === 'googleApiKey' ? 'guide' : 'input',
+  )
   const [form] = useState(() => uniqueId('form'))
 
   const apiKeyInputRef = useRef<HTMLInputElement>(null)
@@ -25,7 +38,7 @@ export function ApiKeyDialog({ user, onClose, onSubmitted, showGuide }: ApiKeyDi
   const { perform: createUserSecret, loading: creating } = useAsyncAction(
     ({ signal }) =>
       resource('userSecrets').create(
-        { ownerId: user.id, type: 'googleApiKey', value: apiKeyInputRef.current!.value },
+        { ownerId: user.id, type: secretType, value: apiKeyInputRef.current!.value },
         {},
         { signal },
       ),
@@ -86,11 +99,38 @@ export function ApiKeyDialog({ user, onClose, onSubmitted, showGuide }: ApiKeyDi
           }}
         >
           <Text>This key is for your AI chats only and is securely stored.</Text>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <Text variant="bodySm" style={{ fontWeight: 600 }}>
+              Provider
+            </Text>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input
+                type="radio"
+                name="secretType"
+                checked={secretType === 'googleApiKey'}
+                onChange={() => setSecretType('googleApiKey')}
+              />
+              <Text variant="bodySm">Gemini (Google)</Text>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input
+                type="radio"
+                name="secretType"
+                checked={secretType === 'openaiApiKey'}
+                onChange={() => setSecretType('openaiApiKey')}
+              />
+              <Text variant="bodySm">OpenAI-compatible (Ollama, etc.)</Text>
+            </label>
+          </div>
           <Input
             label={<Text className={styles.labelText}>API Key *</Text>}
             className={styles.input}
             typography="body"
-            placeholder="E.g. AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGewQe"
+            placeholder={
+              secretType === 'googleApiKey'
+                ? 'E.g. AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGewQe'
+                : 'E.g. ollama (or any non-empty placeholder for local Ollama)'
+            }
             required
             minLength={3}
             ref={apiKeyInputRef}

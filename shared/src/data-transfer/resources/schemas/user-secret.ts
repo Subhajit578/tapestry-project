@@ -5,7 +5,10 @@ import { AIChatProviderSchema } from './ai-chat.js'
 import { UserSecretType } from '../dtos/user-secret.js'
 
 export const UserSecretTypeSchema = z.enum(
-  AIChatProviderSchema.options.map((provider) => `${provider}ApiKey` as UserSecretType),
+  AIChatProviderSchema.options.map((provider) => `${provider}ApiKey`) as [
+    UserSecretType,
+    ...UserSecretType[],
+  ],
 )
 
 export const UserSecretSchema = z.object({

@@ -7,6 +7,7 @@ import { LazyListLoader, LazyListRequestItems } from '../lazy-list/lazy-list-loa
 import {
   AIChatMessageDto,
   AIChatMessageState,
+  AIChatProvider,
 } from 'tapestry-shared/src/data-transfer/resources/dtos/ai-chat'
 import { resource } from '../../services/rest-resources'
 import { useAsync } from 'tapestry-core-client/src/components/lib/hooks/use-async'
@@ -29,14 +30,42 @@ import clsx from 'clsx'
 import { Tooltip } from 'tapestry-core-client/src/components/lib/tooltip/index'
 import { userProfilePath } from '../../utils/paths'
 
+const AI_CHAT_PROVIDER_STORAGE = 'tapestry.aiChat.provider'
+const AI_CHAT_MODEL_STORAGE = 'tapestry.aiChat.model'
+
+function defaultModelForProvider(provider: AIChatProvider): string {
+  return provider === 'openai' ? 'llama3.2' : 'gemini-2.5-flash'
+}
+
+function readStoredAiChatPrefs(): { provider: AIChatProvider; model: string } {
+  try {
+    const p = localStorage.getItem(AI_CHAT_PROVIDER_STORAGE)
+    const m = localStorage.getItem(AI_CHAT_MODEL_STORAGE)
+    const provider: AIChatProvider = p === 'openai' || p === 'google' ? p : config.aiChat.provider
+    const model = m?.trim() || defaultModelForProvider(provider)
+    return { provider, model }
+  } catch {
+    return { provider: config.aiChat.provider, model: config.aiChat.model }
+  }
+}
+
 export interface AIChatProps {
   tapestryId?: string
   canAttachItems?: boolean
   onPickingItems?: (isPicking: boolean, pickedCount?: number) => void
 }
 
-async function obtainActiveAIChat(userId: string, tapestryId?: string, signal?: AbortSignal) {
-  const filter: ListParamsInputDto['filter'] = { 'userId:eq': userId }
+async function obtainActiveAIChat(
+  userId: string,
+  prefs: { provider: AIChatProvider; model: string },
+  tapestryId: string | undefined,
+  signal: AbortSignal | undefined,
+) {
+  const filter: ListParamsInputDto['filter'] = {
+    'userId:eq': userId,
+    'aiProvider:eq': prefs.provider,
+    'aiModel:eq': prefs.model,
+  }
   if (tapestryId) {
     filter['tapestryId:eq'] = tapestryId
   } else {
@@ -73,8 +102,8 @@ async function obtainActiveAIChat(userId: string, tapestryId?: string, signal?: 
   }
 
   return resource('aiChats').create({
-    aiProvider: 'google',
-    aiModel: 'gemini-2.0-flash',
+    aiProvider: prefs.provider,
+    aiModel: prefs.model,
     tapestryId,
   })
 }
@@ -93,9 +122,8 @@ function AIChatError({
         API Key required
       </Text>
       <Text variant="bodySm">
-        You can find your Gemini API key
-        <br />
-        in Google AI studio.
+        Add an API key for the provider you use (Gemini in Google AI Studio, or an OpenAI-compatible
+        key such as a placeholder for local Ollama).
       </Text>
       <Button icon="add" className={styles.addApiKeyButton} onClick={() => onAddApiKey(false)}>
         Add API Key
@@ -113,6 +141,8 @@ function AIChatError({
 
 export function AIChat({ tapestryId, canAttachItems, onPickingItems }: AIChatProps) {
   const { user } = useSession()
+  const [committedPrefs, setCommittedPrefs] = useState(readStoredAiChatPrefs)
+  const [modelDraft, setModelDraft] = useState(() => readStoredAiChatPrefs().model)
   const [lastUserMessageState, setLastUserMessageState] = useState<AIChatMessageState | undefined>()
   const [isAddingApiKey, setIsAddingApiKey] = useState<'guide' | 'input'>()
   const [attachedItemIds, setAttachedItemIds] = useState<string[]>([])
@@ -121,14 +151,33 @@ export function AIChat({ tapestryId, canAttachItems, onPickingItems }: AIChatPro
     onClose: () => onPickingItems?.(false, attachedItemIds.length),
   })
 
+  const persistCommittedPrefs = useCallback((next: { provider: AIChatProvider; model: string }) => {
+    try {
+      localStorage.setItem(AI_CHAT_PROVIDER_STORAGE, next.provider)
+      localStorage.setItem(AI_CHAT_MODEL_STORAGE, next.model)
+    } catch {
+      /* ignore quota / private mode */
+    }
+    setCommittedPrefs(next)
+  }, [])
+
+  const commitModelDraft = useCallback(() => {
+    const trimmed = modelDraft.trim()
+    if (!trimmed) return
+    if (trimmed === committedPrefs.model) return
+    persistCommittedPrefs({ ...committedPrefs, model: trimmed })
+    setModelDraft(trimmed)
+  }, [committedPrefs, modelDraft, persistCommittedPrefs])
+
   const {
     data: aiChat,
     loading,
     error,
     reload,
   } = useAsync(
-    async ({ signal }) => user?.id && obtainActiveAIChat(user.id, tapestryId, signal),
-    [tapestryId, user?.id],
+    async ({ signal }) =>
+      user?.id && obtainActiveAIChat(user.id, committedPrefs, tapestryId, signal),
+    [tapestryId, user?.id, committedPrefs],
   )
 
   const [messageLoader, setMessageLoader] = useState<LazyListLoader<AIChatMessageDto> | null>()
@@ -214,6 +263,70 @@ export function AIChat({ tapestryId, canAttachItems, onPickingItems }: AIChatPro
             and try again.
           </Text>
         )}
+        {user && (
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '8px 12px',
+              padding: '8px 16px 4px',
+              borderTop: '1px solid var(--theme-border-disabled)',
+            }}
+          >
+            <Text variant="bodyXs" style={{ color: 'var(--theme-text-tertiary)', flexShrink: 0 }}>
+              AI backend
+            </Text>
+            <select
+              aria-label="AI provider"
+              value={committedPrefs.provider}
+              onChange={(e) => {
+                const provider = e.target.value as AIChatProvider
+                const model = defaultModelForProvider(provider)
+                setModelDraft(model)
+                persistCommittedPrefs({ provider, model })
+              }}
+              style={{
+                minWidth: '11rem',
+                padding: '6px 8px',
+                borderRadius: 8,
+                border: '1px solid var(--theme-border-primary)',
+                background: 'var(--theme-background-primary)',
+                color: 'var(--theme-text-primary)',
+                font: 'inherit',
+                fontSize: 13,
+              }}
+            >
+              <option value="google">Gemini</option>
+              <option value="openai">Ollama / OpenAI-compatible</option>
+            </select>
+            <input
+              aria-label="Model name"
+              placeholder="Model id"
+              value={modelDraft}
+              onChange={(e) => setModelDraft(e.target.value)}
+              onBlur={() => commitModelDraft()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  commitModelDraft()
+                }
+              }}
+              style={{
+                flex: 1,
+                minWidth: '8rem',
+                maxWidth: '16rem',
+                padding: '6px 8px',
+                borderRadius: 8,
+                border: '1px solid var(--theme-border-primary)',
+                background: 'var(--theme-background-primary)',
+                color: 'var(--theme-text-primary)',
+                font: 'inherit',
+                fontSize: 13,
+              }}
+            />
+          </div>
+        )}
         <div className={styles.inputWrapper}>
           <MessageInput
             className={styles.input}
@@ -267,6 +380,7 @@ export function AIChat({ tapestryId, canAttachItems, onPickingItems }: AIChatPro
             reload(noop)
           }}
           showGuide={isAddingApiKey === 'guide'}
+          defaultSecretType={committedPrefs.provider === 'openai' ? 'openaiApiKey' : 'googleApiKey'}
         />
       )}
       {itemPicker.ui}

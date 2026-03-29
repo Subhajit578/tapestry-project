@@ -14,10 +14,12 @@ import { SessionCreateDto } from 'tapestry-shared/src/data-transfer/resources/dt
 import { UserDoesNotExistError } from '../errors/index.js'
 
 const REFRESH_TOKEN_EXP = 24 * 60 * 60 * 1000 // 1 day in ms
+const isProd = config.server.secureCookie
+
 const SECURE_COOKIE_OPTIONS: CookieOptions = {
   httpOnly: true,
-  sameSite: 'none',
-  secure: config.server.secureCookie,
+  sameSite: isProd ? 'none' : 'lax',
+  secure: isProd,
   path: `/api/${resources.sessions.create.path}`,
 }
 

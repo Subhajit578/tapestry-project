@@ -12,13 +12,24 @@ beforeAll(setupTestSuite)
 
 afterAll(teardownTestSuite)
 
+describe('createLLM provider wiring', () => {
+  test('returns a chat model for openai without calling the remote API', () => {
+    const model = createLLM('openai', 'llama3.2', 'ollama')
+    expect(model).toBeDefined()
+  })
+})
+
 const shouldRunAITests = process.env.AI_TESTS === 'true'
 
-const llm = createLLM('google', 'gemini-2.0-flash', process.env.GEMINI_API_KEY!)
+let geminiModel: ReturnType<typeof createLLM> | undefined
+function geminiLlm() {
+  geminiModel ??= createLLM('google', 'gemini-2.5-flash', process.env.GEMINI_API_KEY!)
+  return geminiModel
+}
 
 async function aiYesNoQuestion(question: string) {
   const response = await generateObject({
-    model: llm,
+    model: geminiLlm(),
     temperature: 0,
     schema: z.object({ answer: z.enum(['yes', 'no']) }),
     messages: [{ role: 'user', content: question }],
@@ -35,7 +46,7 @@ async function expectPromptToCreateTapestryFromLinks(prompt: string, expectedTit
     history: [],
   }
 
-  let result = await processChatMessage(prompt, llm, context)
+  let result = await processChatMessage(prompt, geminiLlm(), context)
   console.log(`User: ${prompt}\n\nAI: ${result.finalResponse.text}`)
   const isAskingConfirmation = await aiYesNoQuestion(
     `Is the following message asking for confirmation to create a new tapestry:\n\n${result.finalResponse.text}`,
@@ -48,7 +59,7 @@ async function expectPromptToCreateTapestryFromLinks(prompt: string, expectedTit
     )
     const confirmationPrompt =
       'Go ahead and create the tapestry with whatever title and description you decide!'
-    result = await processChatMessage(confirmationPrompt, llm, context)
+    result = await processChatMessage(confirmationPrompt, geminiLlm(), context)
 
     console.log(`User: ${confirmationPrompt}\n\nAI: ${result.finalResponse.text}`)
   }
@@ -76,7 +87,7 @@ async function expectCorrectItemSummary(
   })
   const chat = await generate('AiChat', {
     aiProvider: 'google',
-    aiModel: 'gemini-2.0-flash',
+    aiModel: 'gemini-2.5-flash',
     tapestryId: tapestry.id,
     userId: user.id,
   })
@@ -96,7 +107,7 @@ async function expectCorrectItemSummary(
       include: { attachments: { include: { item: true } } },
     }),
   )
-  const response = await processChatMessage(prompt, llm, {
+  const response = await processChatMessage(prompt, geminiLlm(), {
     tapestryId: tapestry.id,
     userId: user.id,
     userName: user.givenName,
@@ -127,10 +138,14 @@ describe.runIf(shouldRunAITests)('Test AI Prompts', () => {
       tapestryId: tapestry.id,
       history: [],
     }
-    let result = await processChatMessage('What is the title of this tapestry?', llm, context)
+    let result = await processChatMessage(
+      'What is the title of this tapestry?',
+      geminiLlm(),
+      context,
+    )
     expect(result.finalResponse.text).toContain(tapestry.title)
 
-    result = await processChatMessage('How many items are in this tapestry?', llm, context)
+    result = await processChatMessage('How many items are in this tapestry?', geminiLlm(), context)
     const isCorrect = await aiYesNoQuestion(
       `Does the following message correctly state that there are ${tapestry.items.length} items in the tapestry:\n\n${result.finalResponse.text}`,
     )

@@ -1,5 +1,6 @@
 import { AIChatProvider } from 'tapestry-shared/src/data-transfer/resources/dtos/ai-chat.js'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { createOpenAI } from '@ai-sdk/openai'
 import {
   ModelMessage,
   generateObject,
@@ -113,14 +114,14 @@ async function generateTapestryContext(tapestryId: string): Promise<ModelMessage
 async function getAPIKey(provider: AIChatProvider, userId: string) {
   let apiKey: string | undefined
 
-  // Remove when we have other providers
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-  if (provider === 'google') {
-    try {
+  try {
+    if (provider === 'google') {
       apiKey = await new UserSecretService(userId).retrieve(UserSecretType.googleApiKey)
-    } catch (error) {
-      console.error(error)
+    } else {
+      apiKey = await new UserSecretService(userId).retrieve(UserSecretType.openaiApiKey)
     }
+  } catch (error) {
+    console.error(error)
   }
 
   if (!apiKey) throw new Error(`No ${provider} API key found user ${userId}`)
@@ -129,16 +130,23 @@ async function getAPIKey(provider: AIChatProvider, userId: string) {
 }
 
 export function createLLM(provider: AIChatProvider, model: string, apiKey: string) {
-  let llm: LanguageModelV2 | undefined = undefined
-  // Remove when we have other providers
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-  if (provider === 'google') {
-    try {
+  let llm: LanguageModelV2 | undefined
+
+  try {
+    if (provider === 'google') {
       const google = createGoogleGenerativeAI({ apiKey })
+      console.log('Using model:', provider, model)
       llm = google(model)
-    } catch (error) {
-      console.error(error)
+    } else {
+      const openai = createOpenAI({
+        baseURL: config.server.ollamaOpenAiBaseUrl,
+        apiKey,
+      })
+      console.log('Using model:', provider, model)
+      llm = openai.chat(model)
     }
+  } catch (error) {
+    console.error(error)
   }
 
   if (!llm) throw new Error(`Unsupported model ${provider}/${model}`)

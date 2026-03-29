@@ -20,6 +20,7 @@ interface ApiKeyListProps {
 
 const KEY_NAMES: Record<UserSecretType, string> = {
   googleApiKey: 'Gemini API key',
+  openaiApiKey: 'OpenAI-compatible API key (e.g. Ollama)',
 }
 
 export function ApiKeyList({ apiKeys, className, onKeyDeleted }: ApiKeyListProps) {

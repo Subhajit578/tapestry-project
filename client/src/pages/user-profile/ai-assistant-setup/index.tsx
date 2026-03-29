@@ -70,9 +70,7 @@ export function AIAssistantSetup({ user }: AIAssistantSetupProps) {
                 onKeyDeleted={() => reload(noop)}
               />
               <div className={styles.buttons}>
-                {/* Currently a user can have at most one Gemini API key. Once we start supporting other AI providers,
-                users will be able to add more keys. */}
-                <Button icon="add" onClick={() => openDialog('input')} disabled>
+                <Button icon="add" onClick={() => openDialog('input')}>
                   Add new key
                 </Button>
               </div>

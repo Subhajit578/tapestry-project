@@ -3,7 +3,7 @@ import { TapestryDto } from './tapestry.js'
 import { PublicUserProfileDto } from './user.js'
 
 export type AIChatParticipantRole = 'user' | 'assistant'
-export type AIChatProvider = 'google'
+export type AIChatProvider = 'google' | 'openai'
 export type AIChatMessageState = 'pending' | 'processed' | 'error'
 
 export interface AIChatDto extends BaseResourceDto {

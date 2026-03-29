@@ -68,6 +68,9 @@ export const config = deepFreeze(
       JOBS_ADMIN_NAME: z.string().nullish(),
       JOBS_ADMIN_PASSWORD: z.string().nullish(),
 
+      /** Base URL for OpenAI-compatible APIs (e.g. Ollama at http://127.0.0.1:11434/v1). */
+      OLLAMA_OPENAI_BASE_URL: z.string().default('http://127.0.0.1:11434/v1'),
+
       VAULT_ADDR: z.string(),
       VAULT_ROLE_ID: z.string(),
       VAULT_SECRET_ID: z.string(),
@@ -99,6 +102,7 @@ export const config = deepFreeze(
         secureCookie: input.SECURE_COOKIE,
         wbmResponseCacheDuration: input.WBM_RESPONSE_CACHE_DURATION,
         wbmEmptyResponseCacheDuration: input.WBM_EMPTY_RESPONSE_CACHE_DURATION,
+        ollamaOpenAiBaseUrl: input.OLLAMA_OPENAI_BASE_URL,
       },
       vault: {
         endpoint: input.VAULT_ADDR,

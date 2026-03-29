@@ -288,6 +288,7 @@ model TapestryCreateJob {
 
 enum AiProvider {
   google
+  openai
 }
 
 model AiChat {
@@ -357,6 +358,7 @@ model Group {
 
 enum UserSecretType {
   googleApiKey
+  openaiApiKey
 }
 
 model UserSecret {

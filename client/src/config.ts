@@ -10,6 +10,9 @@ const parsedConfig = deepFreeze(
       VITE_GOOGLE_CLIENT_ID: z.string(),
       VITE_BUG_REPORT_FORM_URL: z.string(),
       VITE_AI_CHAT_EXPIRES_IN: NullishInt(3600), // default: one hour
+      VITE_AI_CHAT_PROVIDER: z.enum(['google', 'openai']).catch('google'),
+      /** Overrides default model for the selected provider (Gemini id or Ollama model name). */
+      VITE_AI_CHAT_MODEL: z.string().optional(),
       VITE_WEBPAGE_LOADER_TIMEOUT: NullishInt(3, (schema) => schema.nonnegative()),
       VITE_WBM_SNAPSHOT_POLLING_PERIOD: NullishInt(600), // default: ten minutes
       VITE_STUN_SERVER: z.string(),
@@ -21,6 +24,12 @@ const parsedConfig = deepFreeze(
       googleClientId: input.VITE_GOOGLE_CLIENT_ID,
       bugReportFormUrl: input.VITE_BUG_REPORT_FORM_URL,
       aiChatExpiresIn: input.VITE_AI_CHAT_EXPIRES_IN,
+      aiChat: {
+        provider: input.VITE_AI_CHAT_PROVIDER,
+        model:
+          input.VITE_AI_CHAT_MODEL?.trim() ||
+          (input.VITE_AI_CHAT_PROVIDER === 'openai' ? 'llama3.2' : 'gemini-2.5-flash'),
+      },
       webpageLoaderTimeout: input.VITE_WEBPAGE_LOADER_TIMEOUT,
       wbmSnapshotPollingPeriod: input.VITE_WBM_SNAPSHOT_POLLING_PERIOD,
       stunServer: input.VITE_STUN_SERVER,
